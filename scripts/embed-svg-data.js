@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const { optimize } = require('svgo');
+const svgoConfig = require('../svgo.config');
 
 const iconsDir = path.join(__dirname, '../src/icons');
 const htmlPath = path.join(__dirname, '../dist/codicon.html');
@@ -15,8 +17,9 @@ const svgFiles = fs.readdirSync(iconsDir).filter(file => file.endsWith('.svg'));
 
 for (const file of svgFiles) {
     const name = path.basename(file, '.svg');
-    const content = fs.readFileSync(path.join(iconsDir, file), 'utf8');
-    svgData[name] = content;
+    const filePath = path.join(iconsDir, file);
+    const content = fs.readFileSync(filePath, 'utf8');
+    svgData[name] = optimize(content, { ...svgoConfig, path: filePath }).data;
 }
 
 let html = fs.readFileSync(htmlPath, 'utf8');
