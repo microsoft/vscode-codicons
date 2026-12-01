@@ -53,8 +53,7 @@ Export your icons (svg) to the `src/icons` folder and add an entry into `src/tem
 
 Next, update the [codicons file](https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/ui/codicons/codicon/codicon.ttf) on the vscode repository.
 
-> **Note:** If your icons look broken after converting into fonts (happens often when exporting as SVG from Figma), you might need to sanitize them using a tool
-> like [svg-reorient](https://github.com/bigtimebuddy/svg-reorient).
+The build converts supported shapes and transforms to paths and normalizes their winding before generating the font. It preserves fill rules, excludes unfilled shapes, combines overlapping filled shapes, and operates on temporary files under `dist/icons`; source SVGs are not modified. The sprite and preview also use sanitized SVG data. Root transforms require a viewBox or explicit pixel dimensions; their viewport clipping is baked into the font and sprite. Unsupported SVG features fail the build rather than being silently dropped.
 
 ## Using CSS Classes
 
