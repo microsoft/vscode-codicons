@@ -6,6 +6,7 @@ const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const { DOMParser } = require('@xmldom/xmldom');
 const CanvasKitInit = require('canvaskit-wasm/full');
+const opentype = require('opentype.js');
 const { optimize } = require('svgo');
 const svgoConfig = require('../svgo.config');
 const { normalizeSvg } = require('./normalize-winding');
@@ -92,11 +93,11 @@ test('applies root transforms in viewport coordinates', async () => {
 	const cases = [
 		{
 			svg: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 32 32" transform="translate(4 0)"><path d="M4 4H12V12H4Z"/></svg>',
-			bounds: [12, 4, 20, 12]
+			bounds: [6, 2, 10, 6]
 		},
 		{
 			svg: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="4 8 32 16" transform="rotate(180 0 0)"><path d="M8 10H12V14H8Z"/></svg>',
-			bounds: [28, 18, 32, 22]
+			bounds: [12, 17, 14, 19]
 		},
 		{
 			svg: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" transform="scale(0.5)"><path d="M0 0H4V4H0Z"/></svg>',
@@ -122,6 +123,75 @@ test('applies root transforms in viewport coordinates', async () => {
 	}
 });
 
+test('accepts valid root transform lists and rejects misplaced commas', async () => {
+	canvasKit ??= await CanvasKitInit();
+	for (const [transform, point] of [
+		['translate(1E1 0)', [11, 1]],
+		['translate(1 0) ', [2, 1]],
+		['translate(1 0), scale(1)', [2, 1]]
+	]) {
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" transform="${transform}"><path d="M0 0H4V4H0Z"/></svg>`;
+		const document = new DOMParser().parseFromString(normalizeSvg(svg, canvasKit), 'image/svg+xml');
+		const result = canvasKit.Path.MakeFromSVGString(document.getElementsByTagName('path')[0].getAttribute('d'));
+		assert.ok(result);
+		assert.equal(result.contains(...point), true, transform);
+		result.delete();
+	}
+	for (const transform of [',translate(1 0)', 'translate(1 0),', 'translate(1 0),,scale(1)']) {
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" transform="${transform}"><path d="M0 0H4V4H0Z"/></svg>`;
+		assert.throws(() => normalizeSvg(svg, canvasKit), /invalid root transform/, transform);
+	}
+});
+
+test('preserves the root viewport mapping in the generated font', async () => {
+	canvasKit ??= await CanvasKitInit();
+	if (process.platform === 'win32') {
+		const patch = spawnSync(process.execPath, [path.join(__dirname, 'patch-fantasticon.js')], { encoding: 'utf8' });
+		assert.ifError(patch.error);
+		assert.equal(patch.status, 0, patch.stderr);
+	}
+	const { generateFonts } = require('fantasticon');
+	const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'codicon-viewport-font-'));
+	try {
+		const inputDir = path.join(directory, 'icons');
+		const outputDir = path.join(directory, 'font');
+		fs.mkdirSync(inputDir);
+		fs.mkdirSync(outputDir);
+		const cases = [
+			[
+				'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="0 0 16 16" transform="translate(0 4)"><path d="M2 -10H6V-6H2Z"/></svg>',
+				'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="0 0 16 32"><path d="M2 4H6V6H2Z"/></svg>'
+			],
+			[
+				'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="4 8 32 16" transform="rotate(180 0 0)"><path d="M8 10H12V14H8Z"/></svg>',
+				'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="0 0 16 32"><path d="M12 17H14V19H12Z"/></svg>'
+			]
+		];
+		const codepoints = {};
+		for (const [index, [transformed, reference]] of cases.entries()) {
+			for (const [kind, svg] of [['transformed', transformed], ['reference', reference]]) {
+				const name = `${kind}-${index}`;
+				codepoints[name] = 60000 + index * 2 + (kind === 'reference' ? 1 : 0);
+				fs.writeFileSync(path.join(inputDir, `${name}.svg`), normalizeSvg(svg, canvasKit));
+			}
+		}
+		await generateFonts({
+			inputDir: inputDir.replace(/\\/g, '/'), outputDir: outputDir.replace(/\\/g, '/'),
+			name: 'viewport', fontTypes: ['ttf'], assetTypes: [],
+			normalize: true, codepoints
+		});
+		const font = opentype.loadSync(path.join(outputDir, 'viewport.ttf'));
+		for (const [index] of cases.entries()) {
+			const actual = font.charToGlyph(String.fromCodePoint(codepoints[`transformed-${index}`])).getBoundingBox();
+			const expected = font.charToGlyph(String.fromCodePoint(codepoints[`reference-${index}`])).getBoundingBox();
+			assert.ok(expected.x2 > expected.x1 && expected.y2 > expected.y1);
+			assert.deepEqual(actual, expected);
+		}
+	} finally {
+		fs.rmSync(directory, { recursive: true, force: true });
+	}
+});
+
 test('clips the root viewport before and after applying a root transform', async () => {
 	canvasKit ??= await CanvasKitInit();
 	const cases = [
@@ -132,8 +202,8 @@ test('clips the root viewport before and after applying a root transform', async
 		},
 		{
 			svg: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="0 0 16 16" transform="translate(0 4)"><path d="M2 -10H6V-6H2Z"/></svg>',
-			filled: [3, -3],
-			empty: [3, -5]
+			filled: [3, 5],
+			empty: [3, 3]
 		},
 		{
 			svg: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" transform="translate(4 0)"><path d="M12 2H16V6H12Z"/></svg>',
@@ -232,10 +302,11 @@ test('sanitizes source SVGs and preserves root transforms in the sprite', async 
 		fs.copyFileSync(path.join(__dirname, 'normalize-winding.js'), path.join(directory, 'scripts', 'normalize-winding.js'));
 		fs.copyFileSync(path.join(__dirname, 'embed-svg-data.js'), path.join(directory, 'scripts', 'embed-svg-data.js'));
 		fs.copyFileSync(path.join(__dirname, '..', 'svgo.config.js'), path.join(directory, 'svgo.config.js'));
-		fs.writeFileSync(path.join(directory, 'src/template/mapping.json'), JSON.stringify({ 60000: ['add'], 60001: ['move'] }));
+		fs.writeFileSync(path.join(directory, 'src/template/mapping.json'), JSON.stringify({ 60000: ['add'], 60001: ['move'], 60002: ['viewport'] }));
 		const source = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" transform="translate(-4 0)"><g fill="none"><path fill="unset" d="M0 0H16V16H0Z"/><path fill="#f00" d="M14 2H18V6H14Z"/></g></svg>';
 		fs.writeFileSync(path.join(directory, 'src/icons/add.svg'), source);
 		fs.writeFileSync(path.join(directory, 'src/icons/move.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" transform="translate(3 2)"><path d="M1 1H5V5H1Z"/></svg>');
+		fs.writeFileSync(path.join(directory, 'src/icons/viewport.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="32" viewBox="0 0 16 16" transform="translate(0 4)"><path d="M2 -10H6V-6H2Z"/></svg>');
 		fs.writeFileSync(path.join(directory, 'dist/codicon.html'), 'let svgData = {}; // SVG_DATA_PLACEHOLDER');
 		const result = spawnSync(process.execPath, [
 			path.join(directory, 'scripts/svg-sprite.js'),
@@ -266,6 +337,14 @@ test('sanitizes source SVGs and preserves root transforms in the sprite', async 
 		assert.equal(movedPath.contains(5, 4), true);
 		assert.equal(movedPath.contains(2, 2), false);
 		movedPath.delete();
+		const viewportSymbol = symbols.find(symbol => symbol.getAttribute('id') === 'viewport');
+		assert.ok(viewportSymbol);
+		assert.equal(viewportSymbol.getAttribute('viewBox'), '0 0 16 32');
+		const viewportPath = canvasKit.Path.MakeFromSVGString(viewportSymbol.getElementsByTagName('path')[0].getAttribute('d'));
+		assert.ok(viewportPath);
+		assert.equal(viewportPath.contains(3, 5), true);
+		assert.equal(viewportPath.contains(3, 3), false);
+		viewportPath.delete();
 		const embed = spawnSync(process.execPath, [path.join(directory, 'scripts/embed-svg-data.js')], {
 			encoding: 'utf8',
 			env: { ...process.env, NODE_PATH: path.resolve(__dirname, '..', 'node_modules') }

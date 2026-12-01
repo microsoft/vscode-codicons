@@ -7,7 +7,7 @@ const { optimize } = require('svgo');
 
 const MAX_FILL_DIFFERENCE = 0.0025;
 const SAMPLES_PER_AXIS = 64;
-const SVG_NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?';
+const SVG_NUMBER = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
 
 function validateTransform(transform, filename) {
 	const transformPattern = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^()]*)\)/gy;
@@ -19,7 +19,13 @@ function validateTransform(transform, filename) {
 		while (/\s/.test(transform[offset] ?? '')) {
 			offset++;
 		}
+		if (offset === transform.length) {
+			break;
+		}
 		if (transform[offset] === ',') {
+			if (count === 0) {
+				throw new Error(`${filename}: invalid root transform "${transform}".`);
+			}
 			offset++;
 			while (/\s/.test(transform[offset] ?? '')) {
 				offset++;
@@ -142,7 +148,10 @@ function rootTransformInUserSpace(root, filename) {
 	// Root transforms use viewport coordinates and a default origin at its center.
 	return {
 		transform: `translate(${left} ${top}) scale(${1 / scale}) translate(${-offsetX} ${-offsetY}) translate(${width / 2} ${height / 2}) ${transform} translate(${-width / 2} ${-height / 2}) translate(${offsetX} ${offsetY}) scale(${scale}) translate(${-left} ${-top})`,
-		viewport: [left - offsetX / scale, top - offsetY / scale, width / scale, height / scale]
+		viewport: [left - offsetX / scale, top - offsetY / scale, width / scale, height / scale],
+		viewportTransform: `translate(${offsetX} ${offsetY}) scale(${scale}) translate(${-left} ${-top})`,
+		width,
+		height
 	};
 }
 
@@ -255,11 +264,11 @@ function fillTypeForPath(pathElement, root, canvasKit, filename) {
 	throw new Error(`${filename}: unsupported fill-rule "${rule}".`);
 }
 
-function assertEquivalentFill(expectedPath, normalizedPath, root, filename) {
-	let viewBox;
-	if (root.hasAttribute('viewBox')) {
+function assertEquivalentFill(expectedPath, normalizedPath, root, filename, viewport) {
+	let viewBox = viewport;
+	if (!viewBox && root.hasAttribute('viewBox')) {
 		viewBox = root.getAttribute('viewBox').trim().split(/[ ,]+/).map(Number);
-	} else {
+	} else if (!viewBox) {
 		const expectedBounds = expectedPath.getBounds();
 		const normalizedBounds = normalizedPath.getBounds();
 		const left = Math.min(expectedBounds[0], normalizedBounds[0]);
@@ -408,8 +417,16 @@ function normalizePathElements(paths, root, canvasKit, filename, rootTransform) 
 			}
 			try {
 				windingPath.setFillType(canvasKit.FillType.Winding);
-				assertEquivalentFill(combinedPath, windingPath, root, filename);
-				return windingPath.toSVGString();
+				assertEquivalentFill(combinedPath, windingPath, root, filename, rootTransform?.viewport);
+				if (!rootTransform) {
+					return windingPath.toSVGString();
+				}
+				const viewportPath = transformPath(windingPath, rootTransform.viewportTransform, canvasKit, filename);
+				try {
+					return viewportPath.toSVGString();
+				} finally {
+					viewportPath.delete();
+				}
 			} finally {
 				windingPath.delete();
 			}
@@ -439,6 +456,12 @@ function normalizeSvg(svg, canvasKit, filename = '<svg>') {
 		const normalizedPath = document.createElementNS(root.namespaceURI, 'path');
 		normalizedPath.setAttribute('d', pathData);
 		root.appendChild(normalizedPath);
+	}
+	if (rootTransform) {
+		// The font converter scales the viewBox axes independently, unlike SVG's default meet.
+		root.setAttribute('width', rootTransform.width);
+		root.setAttribute('height', rootTransform.height);
+		root.setAttribute('viewBox', `0 0 ${rootTransform.width} ${rootTransform.height}`);
 	}
 	root.setAttribute('fill', 'currentColor');
 	root.setAttribute('fill-rule', 'nonzero');
