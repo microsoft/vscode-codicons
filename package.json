@@ -5,6 +5,11 @@
   "description": "The icon font for Visual Studio Code",
   "license": "CC-BY-4.0",
   "main": "index.js",
+  "files": [
+    "dist",
+    "src",
+    "LICENSE-CODE"
+  ],
   "scripts": {
     "clean": "node ./scripts/reset.js",
     "copy-icons": "node ./scripts/copy-icons.js",
