@@ -26,6 +26,8 @@ If you're building a VS Code extension, see this [webview extension sample](http
 
 All icons are stored under `src > icons`. The mappings of the class names and unicode characters are stored in `src/template/mapping.json` as well as the default styles under `src/template/styles.hbs`.
 
+Search metadata is maintained in `src/template/metadata.json`, keyed by SVG filename. The build exports icon names, aliases, tags, categories, and descriptions by font character to `dist/codiconsMetadata.ts` for use by VS Code's icon picker.
+
 ## Install dependencies
 After cloning this repo, install dependencies by running:
 
