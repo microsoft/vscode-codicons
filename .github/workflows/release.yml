@@ -10,7 +10,6 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-# Release creation and asset uploads use PERSONAL_ACCESS_TOKEN.
 permissions:
   contents: read
 
@@ -32,8 +31,33 @@ jobs:
       - name: Build font
         run: npm run build
 
-      - name: Write release notes
+      - name: Upload release asset
         if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: codicon-font
+          path: ./dist/codicon.ttf
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # All history
+          persist-credentials: false
+
+      - name: Download release asset
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: codicon-font
+          path: ./dist
+
+      - name: Write release notes
         run: | # List all commits since last tag
           commits=$(git log --pretty=format:"* %s (%h)" $(git describe --abbrev=0 --tags `git rev-list --tags --skip=1  --max-count=1`)...)
           echo -e "This release includes:\n${commits}" > release_notes.txt
@@ -45,11 +69,10 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Create Release 
-        if: startsWith(github.ref, 'refs/tags/')
         id: create_release
         uses: actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e # v1
         env:
-          GITHUB_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           tag_name: ${{ github.ref }}
           release_name: ${{ github.ref }}
@@ -58,10 +81,9 @@ jobs:
           body: ${{ env.release_notes }}
 
       - name: Upload Release Asset
-        if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5 # v1
         env:
-          GITHUB_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           upload_url: ${{ steps.create_release.outputs.upload_url }} 
           asset_path: ./dist/codicon.ttf
