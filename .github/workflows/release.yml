@@ -37,6 +37,7 @@ jobs:
         with:
           name: codicon-font
           path: ./dist/codicon.ttf
+          if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
