@@ -79,6 +79,17 @@ When needing to use the `codicon.svg` sprite file, you can reference icons using
 </svg>
 ```
 
+SVG sprites are for use in HTML; they cannot be referenced from a VS Code extension's `contributes.languages` `icon` property. Language icons must be paths to standalone image files bundled with the extension. For example:
+
+```json
+"icon": {
+  "light": "./icons/testplan-light.svg",
+  "dark": "./icons/testplan-dark.svg"
+}
+```
+
+Create standalone light and dark SVG files for the language icon and include them in your extension package. The icon is a fallback and may be overridden by the active file icon theme.
+
 # Contributing
 
 This project welcomes contributions and suggestions. Most contributions require you to agree to a
