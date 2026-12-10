@@ -4,8 +4,8 @@
 #-------------------------------------------------------------------------------------------------------------
 
 # To fully customize the contents of this image, use the following Dockerfile instead:
-# https://github.com/microsoft/vscode-dev-containers/tree/v0.128.0/containers/javascript-node-10/.devcontainer/Dockerfile
-FROM mcr.microsoft.com/vscode/devcontainers/javascript-node:0-10
+# https://github.com/devcontainers/images/tree/main/src/javascript-node/.devcontainer/Dockerfile
+FROM mcr.microsoft.com/devcontainers/javascript-node:5-24
 
 # ** [Optional] Uncomment this section to install additional packages. **
 #
