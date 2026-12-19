@@ -14,7 +14,7 @@ permissions: {}
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
 
@@ -44,7 +44,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: publish
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
 
@@ -95,7 +95,7 @@ jobs:
 
   windows-pr-build:
     if: github.event_name == 'pull_request'
-    runs-on: windows-latest
+    runs-on: windows-2025
     permissions:
       contents: read
 
