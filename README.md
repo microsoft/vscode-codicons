@@ -29,12 +29,12 @@ All icons are stored under `src > icons`. The mappings of the class names and un
 Search metadata is maintained in `src/template/metadata.json`, keyed by SVG filename. The build exports icon names, aliases, tags, categories, and descriptions by font character to `dist/codiconsMetadata.ts` for use by VS Code's icon picker.
 
 ## Install dependencies
-Use Node.js 24.14.1 or later. Its bundled npm (11.10 or later) enforces the `min-release-age` setting in `.npmrc`.
+Use Node.js 24.23.0 with npm 11.21.3. These versions are enforced by `.nvmrc` and `devEngines`; if you use nvm, run `nvm use` after cloning the repository.
 
-After cloning this repo, install dependencies by running:
+Install the exact dependency versions from `package-lock.json` by running:
 
 ```
-npm install
+npm ci
 ```
 
 ## Build
