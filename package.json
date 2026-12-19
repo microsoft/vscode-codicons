@@ -5,6 +5,16 @@
   "description": "The icon font for Visual Studio Code",
   "license": "CC-BY-4.0",
   "main": "index.js",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^24.23.0"
+    },
+    "packageManager": {
+      "name": "npm",
+      "version": "^11.21.3"
+    }
+  },
   "files": [
     "dist",
     "src",
