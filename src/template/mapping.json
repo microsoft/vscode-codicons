@@ -2084,9 +2084,21 @@
     "git-branch-checkout"
   ],
   "60668": [
-    "underline"
+    "mcp-compact"
   ],
   "60669": [
+    "terminal-secure-compact"
+  ],
+  "60670": [
+    "thinking-compact"
+  ],
+  "60671": [
+    "tools-compact"
+  ],
+  "60672": [
+    "underline"
+  ],
+  "60673": [
     "folder-library-opened"
   ]
 }

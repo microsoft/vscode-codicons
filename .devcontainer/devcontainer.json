@@ -1,5 +1,5 @@
 // For format details, see https://aka.ms/vscode-remote/devcontainer.json or this file's README at:
-// https://github.com/microsoft/vscode-dev-containers/tree/v0.128.0/containers/javascript-node-10
+// https://github.com/devcontainers/images/tree/main/src/javascript-node
 {
     "name": "Codicons",
     "dockerFile": "Dockerfile",

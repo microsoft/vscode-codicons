@@ -8,7 +8,7 @@ function normalizePath(filePath) {
 }
 
 // Fantasticon 4.x uses glob patterns internally, which require forward slashes.
-var inputDir = normalizePath(path.resolve(__dirname, 'src', 'icons'));
+var inputDir = normalizePath(path.resolve(__dirname, 'dist', 'icons'));
 var outputDir = normalizePath(path.resolve(__dirname, 'dist'));
 var templateHtml = normalizePath(path.resolve(__dirname, 'src', 'template', 'preview.hbs'));
 var templateCss = normalizePath(path.resolve(__dirname, 'src', 'template', 'styles.hbs'));

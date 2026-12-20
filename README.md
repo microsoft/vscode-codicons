@@ -26,11 +26,15 @@ If you're building a VS Code extension, see this [webview extension sample](http
 
 All icons are stored under `src > icons`. The mappings of the class names and unicode characters are stored in `src/template/mapping.json` as well as the default styles under `src/template/styles.hbs`.
 
+Search metadata is maintained in `src/template/metadata.json`, keyed by SVG filename. The build exports icon names, aliases, tags, categories, and descriptions by font character to `dist/codiconsMetadata.ts` for use by VS Code's icon picker.
+
 ## Install dependencies
-After cloning this repo, install dependencies by running:
+Use Node.js 24.23.0 or a later 24.x release with npm 11.21.3 or a later 11.x release. These compatible ranges are enforced by `devEngines`; `.nvmrc` selects the baseline Node.js version when you run `nvm use`.
+
+Install the exact dependency versions from `package-lock.json` by running:
 
 ```
-npm install
+npm ci
 ```
 
 ## Build
@@ -53,8 +57,7 @@ Export your icons (svg) to the `src/icons` folder and add an entry into `src/tem
 
 Next, update the [codicons file](https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/ui/codicons/codicon/codicon.ttf) on the vscode repository.
 
-> **Note:** If your icons look broken after converting into fonts (happens often when exporting as SVG from Figma), you might need to sanitize them using a tool
-> like [svg-reorient](https://github.com/bigtimebuddy/svg-reorient).
+The build converts supported shapes and transforms to paths and normalizes their winding before generating the font. It preserves fill rules, excludes unfilled shapes, combines overlapping filled shapes, and operates on temporary files under `dist/icons`; source SVGs are not modified. The sprite and preview also use sanitized SVG data. Root transforms require a viewBox or explicit pixel dimensions; their viewport clipping is baked into the font and sprite. Unsupported SVG features fail the build rather than being silently dropped.
 
 ## Using CSS Classes
 
@@ -77,6 +80,17 @@ When needing to use the `codicon.svg` sprite file, you can reference icons using
     <use xlink:href="codicon.svg#add" />
 </svg>
 ```
+
+SVG sprites are for use in HTML; they cannot be referenced from a VS Code extension's `contributes.languages` `icon` property. Language icons must be paths to standalone image files bundled with the extension. For example:
+
+```json
+"icon": {
+  "light": "./icons/testplan-light.svg",
+  "dark": "./icons/testplan-dark.svg"
+}
+```
+
+Create standalone light and dark SVG files for the language icon and include them in your extension package. The icon is a fallback and may be overridden by the active file icon theme.
 
 # Contributing
 

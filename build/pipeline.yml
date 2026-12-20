@@ -25,6 +25,13 @@ extends:
   parameters:
     npmPackages:
       - name: codicons
+        nodeVersion: 24.23.0
+        publishNpmVersion: 11.21.3
+
+        testPlatforms:
+          - name: Linux
+            nodeVersions:
+              - 24.23.0
 
         buildSteps:
           - script: npm ci
